@@ -41,8 +41,11 @@ class OllamaModel:
             "prompt": prompt,
             "system": self.system_prompt,
             "stream": False,
-            "temperature": self.temperature,
-            "stop": self.stop
+            # Ollama reads sampling settings from "options", not the top level
+            "options": {
+                "temperature": self.temperature,
+                **({"stop": [self.stop]} if self.stop else {})
+            }
         }
 
         try:
@@ -64,6 +67,69 @@ class OllamaModel:
             response = {"error": f"Error in invoking model! {str(e)}"}
             return response
         
+class OpenAIModel:
+    def __init__(self, model, system_prompt, temperature=0):
+        """
+        Initializes the OpenAIModel with the given parameters.
+
+        Parameters:
+        model (str): The name of the model to use, such as 'gpt-4o-mini'.
+        system_prompt (str): The system prompt to use.
+        temperature (float): The temperature setting for the model.
+
+        Reads the API key from the OPENAI_API_KEY environment variable (or a .env file).
+        """
+        self.model_endpoint = "https://api.openai.com/v1/chat/completions"
+        self.temperature = temperature
+        self.model = model
+        self.system_prompt = system_prompt
+        api_key = os.getenv("OPENAI_API_KEY")
+        if not api_key:
+            raise ValueError("OPENAI_API_KEY is not set. Add it to a .env file or your environment.")
+        self.headers = {
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {api_key}"
+        }
+
+    def generate_text(self, prompt):
+        """
+        Generates a response from the OpenAI model based on the provided prompt.
+
+        Parameters:
+        prompt (str): The user query to generate a response for.
+
+        Returns:
+        dict: The response from the model as a dictionary.
+        """
+        payload = {
+            "model": self.model,
+            "messages": [
+                {"role": "system", "content": self.system_prompt},
+                {"role": "user", "content": prompt}
+            ],
+            "temperature": self.temperature,
+            "response_format": {"type": "json_object"}
+        }
+
+        try:
+            request_response = requests.post(
+                self.model_endpoint,
+                headers=self.headers,
+                data=json.dumps(payload),
+                timeout=60
+            )
+            request_response.raise_for_status()
+            response = request_response.json()["choices"][0]["message"]["content"]
+            response_dict = json.loads(response)
+
+            print(f"\n\nResponse from OpenAI model: {response_dict}")
+
+            return response_dict
+        except (requests.RequestException, KeyError, json.JSONDecodeError) as e:
+            response = {"error": f"Error in invoking model! {str(e)}"}
+            return response
+
+
 def basic_calculator(input_str):
     """
     Perform a numeric operation on two numbers based on the input string or dictionary.
@@ -370,15 +436,18 @@ if __name__ == "__main__":
 
     tools = [basic_calculator, reverse_string]
 
-    # Uncomment below to run with OpenAI
-    # model_service = OpenAIModel
-    # model_name = 'gpt-3.5-turbo'
-    # stop = None
+    # Set to True to use OpenAI (needs OPENAI_API_KEY in a .env file)
+    USE_OPENAI = False
 
-    # Using Ollama with llama2 model
-    model_service = OllamaModel
-    model_name = "llama2"  # Can be changed to other models like 'mistral', 'codellama', etc.
-    stop = "<|eot_id|>"
+    if USE_OPENAI:
+        model_service = OpenAIModel
+        model_name = "gpt-4o-mini"
+        stop = None
+    else:
+        # Using Ollama with the llama3 model (run 'ollama pull llama3' first)
+        model_service = OllamaModel
+        model_name = "llama3"  # Can be changed to other models like 'mistral', 'qwen2.5', etc.
+        stop = "<|eot_id|>"  # Llama 3's end-of-turn token; set to None for other model families
 
     agent = Agent(tools=tools, model_service=model_service, model_name=model_name, stop=stop)
 

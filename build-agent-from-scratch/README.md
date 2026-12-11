@@ -21,7 +21,7 @@ An intelligent AI assistant that can perform calculations, reverse strings, and 
   - Friendly conversational interface
 
 - 🔄 **Model Flexibility**: 
-  - Local LLM support via Ollama (llama2, mistral, etc.)
+  - Local LLM support via Ollama (llama3, mistral, etc.)
   - Cloud-based support via OpenAI models
   - Temperature and stop token configuration
 
@@ -75,8 +75,8 @@ curl https://ollama.ai/install.sh | sh
 # Start Ollama server
 ollama serve
 
-# Pull the llama2 model
-ollama pull llama2
+# Pull the llama3 model
+ollama pull llama3
 
 # Verify installation
 ollama list
@@ -87,7 +87,7 @@ If you want to use OpenAI models:
 
 1. Create an account at [OpenAI](https://platform.openai.com/)
 2. Get your API key
-3. Create a `.env` file in the project root:
+3. Create a `.env` file in this folder (`build-agent-from-scratch`):
    ```
    OPENAI_API_KEY=your_api_key_here
    ```
@@ -120,9 +120,6 @@ If you want to use OpenAI models:
    ```bash
    # Install from requirements.txt
    pip install -r requirements.txt
-
-   # If you plan to use OpenAI (optional)
-   pip install openai
    ```
 
 4. Verify installation:
@@ -257,20 +254,10 @@ pip install package_name==version
 
 ### Running with Different Models:
 
-#### Ollama (Local LLM):
-```python
-model_service = OllamaModel
-model_name = "llama2"  # or "mistral", "codellama", etc.
-stop = "<|eot_id|>"
-```
+The agent uses Ollama by default. Near the bottom of `agent.py`:
 
-#### OpenAI:
-```python
-from openai import OpenAI
-model_service = OpenAIModel
-model_name = 'gpt-3.5-turbo'  # or 'gpt-4', etc.
-stop = None
-```
+- **Ollama (local LLM):** keep `USE_OPENAI = False`. Change `model_name` to use another model, such as `"mistral"`, and set `stop = None` for models outside the Llama 3 family.
+- **OpenAI:** add `OPENAI_API_KEY` to your `.env` file and set `USE_OPENAI = True`. It uses `gpt-4o-mini`; change `model_name` for another model, such as `"gpt-4o"`.
 
 ## Troubleshooting
 
@@ -288,7 +275,6 @@ stop = None
 3. **OpenAI Authentication:**
    - Verify API key in `.env` file
    - Check environment variable loading
-   - Ensure OpenAI package is installed
    - Verify API key has sufficient credits
 
 4. **Common Issues:**
